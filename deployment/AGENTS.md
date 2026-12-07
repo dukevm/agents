@@ -32,7 +32,7 @@ This folder centralizes deployment orchestration, rules, and skills for **Emerge
 | `em` | **Emerge** | `%USERPROFILE%\Desktop\emerge\repos` (configurable in `.env`) | TFS (`tf.exe`) | `Emerge-DEV` (dev), `Emerge-Release-*` (release, latest e.g. `Emerge-Release-14.4`) |
 | `sg` | **Sugir** | `%USERPROFILE%\Desktop\emerge\sugir` (configurable in `.env`) | Git (`git`) | Feature/dev branches, `master` (prod) |
 
-Standalone PowerShell pipelines live in `emerge/deploy-emerge.ps1` and `sugir/deploy-sugir.ps1` (legacy scripts fallback via `LEGACY_DEPLOY_ROOT` in `.env`).
+Standalone PowerShell pipelines live in `emerge/deploy-emerge.ps1` and `sugir/deploy-sugir.ps1`. Run `.\setup.ps1` at the repo root to configure `.env` on a new machine.
 
 ## Mandatory Safety Rules
 

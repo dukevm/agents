@@ -26,9 +26,8 @@ $buildAPI = ($Component -in @('all', 'api', 'be'))
 $buildWEB = ($Component -in @('all', 'web', 'fe'))
 $buildMF  = ($Component -in @('mailfetcher', 'mf'))
 
-$repoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
-$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
-$winrar     = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
+$repoRoot     = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
+$winrar       = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
 $serverIP   = if ($env:SUGIR_STAGING_SERVER) { $env:SUGIR_STAGING_SERVER } else { "192.168.8.222" }
 $username   = if ($env:SUGIR_STAGING_USER) { $env:SUGIR_STAGING_USER } else { "DeployAgent" }
 $rarPassword = if ($env:SUGIR_RAR_PASSWORD) { $env:SUGIR_RAR_PASSWORD } else { "" }
@@ -46,20 +45,20 @@ $publishMF   = Join-Path $buildBase "mf_output"
 $rarPathMF   = Join-Path $buildBase "sugirmailfetcher-bin.rar"
 New-Item -ItemType Directory -Force -Path $buildBase | Out-Null
 
-# Build PSCredential for dev/staging (.env first, fallback to DPAPI staging-deploypwd.txt)
+# Build PSCredential for dev/staging from .env
 $cred = $null
 if ($Env -ne 'prod') {
-    if (-not [string]::IsNullOrWhiteSpace($env:SUGIR_STAGING_PASSWORD)) {
-        $secPwd = ConvertTo-SecureString $env:SUGIR_STAGING_PASSWORD -AsPlainText -Force
+    $rawPwd = if (-not [string]::IsNullOrWhiteSpace($env:SUGIR_STAGING_PASSWORD)) {
+        $env:SUGIR_STAGING_PASSWORD
     } elseif (-not [string]::IsNullOrWhiteSpace($env:EMERGE_STAGING_PASSWORD)) {
-        $secPwd = ConvertTo-SecureString $env:EMERGE_STAGING_PASSWORD -AsPlainText -Force
+        $env:EMERGE_STAGING_PASSWORD
     } else {
-        $dpapiFile = Join-Path $legacyRoot "staging-deploypwd.txt"
-        if (-not (Test-Path $dpapiFile)) {
-            throw "No SUGIR_STAGING_PASSWORD in .env and fallback file not found: $dpapiFile"
-        }
-        $secPwd = Get-Content $dpapiFile | ConvertTo-SecureString -ErrorAction Stop
+        ""
     }
+    if ([string]::IsNullOrWhiteSpace($rawPwd)) {
+        throw "SUGIR_STAGING_PASSWORD is empty in deployment\.env. Run .\setup.ps1 to configure credentials."
+    }
+    $secPwd = ConvertTo-SecureString $rawPwd -AsPlainText -Force
     $cred = New-Object System.Management.Automation.PSCredential ($username, $secPwd)
 }
 

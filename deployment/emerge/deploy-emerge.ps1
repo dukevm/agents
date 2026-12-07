@@ -28,9 +28,8 @@ if (Test-Path $loadEnv) { . $loadEnv }
 $buildBE = ($Component -in @('all', 'be', 'api'))
 $buildFE = ($Component -in @('all', 'fe', 'web'))
 
-$reposRoot  = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
-$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
-$winrar     = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
+$reposRoot   = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
+$winrar      = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
 $serverIP   = if ($env:EMERGE_STAGING_SERVER) { $env:EMERGE_STAGING_SERVER } else { "192.168.8.222" }
 $username   = if ($env:EMERGE_DEPLOY_USER) { $env:EMERGE_DEPLOY_USER } else { "DeployAgent" }
 $rarPassword = if ($env:EMERGE_RAR_PASSWORD) { $env:EMERGE_RAR_PASSWORD } else { "" }
@@ -87,18 +86,13 @@ $envConfig = switch ($Env) {
     }
 }
 
-# Build PSCredential for dev/staging (.env first, fallback to DPAPI staging-deploypwd.txt)
+# Build PSCredential for dev/staging from .env
 $cred = $null
 if ($Env -ne 'prod') {
-    if (-not [string]::IsNullOrWhiteSpace($env:EMERGE_STAGING_PASSWORD)) {
-        $secPwd = ConvertTo-SecureString $env:EMERGE_STAGING_PASSWORD -AsPlainText -Force
-    } else {
-        $dpapiFile = Join-Path $legacyRoot "staging-deploypwd.txt"
-        if (-not (Test-Path $dpapiFile)) {
-            throw "No EMERGE_STAGING_PASSWORD in .env and fallback file not found: $dpapiFile"
-        }
-        $secPwd = Get-Content $dpapiFile | ConvertTo-SecureString -ErrorAction Stop
+    if ([string]::IsNullOrWhiteSpace($env:EMERGE_STAGING_PASSWORD)) {
+        throw "EMERGE_STAGING_PASSWORD is empty in deployment\.env. Run .\setup.ps1 to configure credentials."
     }
+    $secPwd = ConvertTo-SecureString $env:EMERGE_STAGING_PASSWORD -AsPlainText -Force
     $cred = New-Object System.Management.Automation.PSCredential ($username, $secPwd)
 }
 

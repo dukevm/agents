@@ -13,8 +13,8 @@ if ([string]::IsNullOrWhiteSpace($EnvFile)) {
 }
 
 if (-not (Test-Path $EnvFile)) {
-    Write-Warning "Env file not found: $EnvFile (copy .env.example to .env to configure local overrides)."
-    return
+    $agentsRoot = (Resolve-Path (Join-Path $deployRoot "..")).Path
+    throw "Env file not found: $EnvFile`nRun setup first: & `"$(Join-Path $agentsRoot 'setup.ps1')`""
 }
 
 $loadedCount = 0

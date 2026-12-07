@@ -36,7 +36,6 @@ if (Test-Path $loadEnvScript) {
 }
 
 $deployHubRoot   = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
-$legacyRoot      = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
 $emergeReposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
 $sugirRepoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
 
@@ -85,10 +84,8 @@ if ($Project -eq 'em') {
     }
     $resolvedBranchPath = Join-Path $emergeReposRoot $resolvedBranch
 
-    if ($Component -eq 'public-api') {
-        $targetScript = Join-Path $legacyRoot "staging\_PUBLIC-API-BUILD-AND-DEPLOY.ps1"
-    } elseif ($Component -eq 'xero') {
-        $targetScript = Join-Path $legacyRoot "staging\_XERO-BUILD-AND-DEPLOY.ps1"
+    if ($Component -in @('public-api', 'xero')) {
+        throw "Component '$Component' does not have a standalone script yet. Supported Emerge components: all, be, fe."
     } else {
         $targetScript = Join-Path $deployHubRoot "emerge\deploy-emerge.ps1"
         $targetArgs = @{

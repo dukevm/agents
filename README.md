@@ -8,6 +8,7 @@ A modular workspace of AI agent rules, skills, and standalone automation scripts
 
 ```text
 agents/
+├── setup.ps1                                      # One-command onboarding wizard (.env + global skill)
 ├── AGENTS.md                                      # Top-level agent instructions
 ├── README.md                                      # User guide (this file)
 ├── .gitignore                                     # Blocks .env, credentials, logs, _build/, *.rar
@@ -33,14 +34,20 @@ agents/
 
 ---
 
-## 1. One-Time Setup
+## 1. One-Time Setup (New Machine / Teammate)
 
-### A. Local `.env`
-Copy the template and fill in your local values (`.env` is gitignored and never committed):
+### A. Clone & Run the Setup Wizard
 ```powershell
-Copy-Item .\deployment\.env.example .\deployment\.env
+git clone https://github.com/dukevm/agents.git
+cd agents
+.\setup.ps1
 ```
-*(For `dev`/`staging`, if `EMERGE_STAGING_PASSWORD` / `SUGIR_STAGING_PASSWORD` is left blank in `.env`, the scripts automatically fall back to your existing DPAPI `staging-deploypwd.txt`.)*
+`setup.ps1` will:
+- Prompt for your local repo paths (`EMERGE_REPOS_ROOT`, `SUGIR_REPO_ROOT`), server IPs, and masked passwords, then write `deployment/.env` (gitignored).
+- Check required CLI tools (`git`, `tf`, `dotnet`, `npm`, WinRAR).
+- Optionally register the global `/deploy` skill in Antigravity (`~/.gemini/config/skills/deploy/`) and/or Claude Code (`~/.claude/commands/deploy.md`) so `/deploy` works from **any workspace**.
+
+*(You can re-run `.\setup.ps1` anytime to update a single value — press `Enter` to keep existing settings.)*
 
 ### B. TFS CLI (`tf.exe`) for Emerge
 1. Ensure Visual Studio Team Explorer's folder is on your Windows User `PATH` so `tf` works in any terminal.
