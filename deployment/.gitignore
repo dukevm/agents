@@ -1,0 +1,11 @@
+# Secrets & local overrides
+.env
+*.local.env
+*deploypwd*.txt
+
+# Logs & build artifacts
+logs/
+*.log
+*.rar
+*.zip
+_build/

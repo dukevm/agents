@@ -1,0 +1,17 @@
+# Secrets & local overrides (NEVER commit)
+.env
+**/.env
+*.local.env
+*deploypwd*.txt
+
+# Logs & build artifacts
+logs/
+*.log
+*.rar
+*.zip
+_build/
+
+# OS / IDE noise
+.DS_Store
+Thumbs.db
+.vs/

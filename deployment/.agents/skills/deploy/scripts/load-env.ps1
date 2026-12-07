@@ -1,0 +1,38 @@
+<#
+.SYNOPSIS
+    Loads key=value pairs from .env into the current PowerShell process environment.
+    Never prints secret values to stdout.
+#>
+param(
+    [string]$EnvFile = "C:\Users\minhduc\Desktop\emerge\agents\deployment\.env"
+)
+
+if (-not (Test-Path $EnvFile)) {
+    Write-Warning "Env file not found: $EnvFile (copy .env.example to .env to configure local overrides)."
+    return
+}
+
+$loadedCount = 0
+foreach ($rawLine in (Get-Content -Path $EnvFile -Encoding UTF8)) {
+    $line = $rawLine.Trim()
+    if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith('#')) {
+        continue
+    }
+    $eqIdx = $line.IndexOf('=')
+    if ($eqIdx -lt 1) { continue }
+
+    $key = $line.Substring(0, $eqIdx).Trim()
+    $val = $line.Substring($eqIdx + 1).Trim()
+
+    # Strip matching surrounding quotes
+    if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+        if ($val.Length -ge 2) {
+            $val = $val.Substring(1, $val.Length - 2)
+        }
+    }
+
+    [Environment]::SetEnvironmentVariable($key, $val, 'Process')
+    $loadedCount++
+}
+
+Write-Host "[load-env] Loaded $loadedCount entries from $EnvFile (values hidden)." -ForegroundColor DarkGray
