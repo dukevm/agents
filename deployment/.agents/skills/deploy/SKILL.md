@@ -39,8 +39,8 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from `C:\Use
    - If there are unexpected pending changes (or wrong branch), stop and ask the user before proceeding.
 
 3. **Confirm before executing:**
-   - For **`dev` / `staging`**: no backup needed and no security scan required right now — if the user explicitly requested the deploy and the branch/pre-check looks right, execute directly without `-DryRun`.
-   - For **`prod`**: **ALWAYS** run the full pre-prod check (branch, diff/security scan, backup confirmation), show the dry-run plan, and get explicit user confirmation before re-running with `-ForceProd`.
+   - For **`dev` / `staging`**: no backup needed — if the user explicitly requested the deploy and the branch/pre-check looks right, execute directly without `-DryRun` (`deploy.ps1` automatically pulls latest code before building; Emerge BE deploys `Release` `bin/` only).
+   - For **`prod`**: **ALWAYS** show the dry-run plan and backup confirmation, and get explicit user confirmation before re-running with `-ForceProd` (`deploy.ps1` automatically pulls latest code before building).
 
 4. **Execute the deployment:**
    ```powershell

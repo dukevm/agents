@@ -23,6 +23,7 @@ param(
 
     [switch]$BackupBE,
     [switch]$SkipPrecheck,
+    [switch]$SkipPull,
     [switch]$DryRun,
     [switch]$ForceProd
 )
@@ -37,6 +38,15 @@ if (Test-Path $loadEnvScript) {
 
 $legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
 $emergeReposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { "C:\Users\minhduc\Desktop\emerge\repos" }
+$sugirRepoRoot = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
+
+function Resolve-TfExe {
+    $cmd = Get-Command tf -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $fallback = "C:\Program Files\Microsoft Visual Studio\18\Insiders\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\TF.exe"
+    if (Test-Path $fallback) { return $fallback }
+    throw "TF.exe not found on PATH or at default Visual Studio location."
+}
 
 function Get-LatestEmergeReleaseBranch([string]$ReposRoot) {
     $dirs = Get-ChildItem -Path $ReposRoot -Directory -Filter "Emerge-Release-*" -ErrorAction SilentlyContinue |
@@ -138,6 +148,7 @@ if ($resolvedBranch) {
     Write-Host "Branch     : $resolvedBranch"
 }
 Write-Host "Script     : $targetScript"
+Write-Host "Pull Latest: $(if ($SkipPull) { 'SKIPPED' } else { 'YES (before build)' })"
 if ($stdinLines.Count -gt 0) {
     Write-Host "Menu Inputs: $($stdinLines -join ' -> ')"
 }
@@ -153,7 +164,30 @@ if ($Env -eq 'prod' -and -not $ForceProd) {
     exit 2
 }
 
-# 6. Execute target script
+# 6. Always pull latest code before build
+if (-not $SkipPull) {
+    Write-Host "`n=== PULLING LATEST CODE ===" -ForegroundColor Cyan
+    if ($Project -eq 'em') {
+        $tf = Resolve-TfExe
+        Push-Location $resolvedBranchPath
+        try {
+            & $tf get . /recursive /noprompt
+            if ($LASTEXITCODE -ne 0) { throw "tf get failed with exit code $LASTEXITCODE" }
+        } finally {
+            Pop-Location
+        }
+    } elseif ($Project -eq 'sg') {
+        Push-Location $sugirRepoRoot
+        try {
+            git pull
+            if ($LASTEXITCODE -ne 0) { throw "git pull failed with exit code $LASTEXITCODE" }
+        } finally {
+            Pop-Location
+        }
+    }
+}
+
+# 7. Execute target script
 Write-Host "`n=== EXECUTING DEPLOYMENT ===" -ForegroundColor Green
 if ($stdinLines.Count -gt 0) {
     # Append blank line for any trailing "Press ENTER to exit" prompt

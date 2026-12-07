@@ -27,5 +27,7 @@
 | `xero` | Xero integration (`staging\_XERO-BUILD-AND-DEPLOY.ps1`) |
 
 ## Notes
+- **Pull latest before build:** Always run `tf get . /recursive /noprompt` before building (`deploy.ps1` does this automatically).
+- **BE `dev` / `staging` packaging:** Build in `Release` mode and copy/deploy **only the `bin` folder** to the server (no other files — matches `_ALL-BUILD-AND-DEPLOY.ps1`).
 - Existing staging/dev scripts currently read `C:\Users\minhduc\Desktop\emerge\deployment\staging-deploypwd.txt` (DPAPI-encrypted for your Windows user).
 - Always run `precheck.ps1 -Project em -Env <env>` before deploying to verify TFS pending edits (`tf status . /recursive /format:brief /noprompt`).
