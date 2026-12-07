@@ -113,6 +113,8 @@ $deploy = ".\deployment\.agents\skills\deploy\scripts\deploy.ps1"
 | `-SkipPull` | Skips `tf get` / `git pull` (use only when intentionally testing local unpushed code) |
 | `-SkipPrecheck` | Skips `precheck.ps1` |
 | `-BackupBE` | Enables remote BE backup on Emerge staging |
+| `-FullBE` | Forces full Emerge BE deploy (NuGet restore + full `bin/` including `.pdb`) on `dev`/`staging` |
+| `-FullFE` | Forces full Emerge FE deploy (`npm install` + static vendor/media folders) on `dev`/`staging` |
 | `-ForceProd` | Required safety switch for `prod` deployments |
 
 ---

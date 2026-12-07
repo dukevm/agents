@@ -15,7 +15,9 @@ param(
     [string]$Component = 'all',
 
     [string]$RepoRoot = "",
-    [switch]$BackupBE
+    [switch]$BackupBE,
+    [switch]$FullBE,
+    [switch]$FullFE
 )
 
 $ErrorActionPreference = "Stop"
@@ -106,9 +108,12 @@ New-Item -ItemType Directory -Force -Path $buildBase | Out-Null
 # 1. BACKEND (API) BUILD & PACK (Release -> bin only for DEV/STAGING)
 # =============================================================================
 if ($buildBE) {
-    Write-Host "`n=== EMERGE BE BUILD ($($envConfig.Label)) ===" -ForegroundColor Magenta
+    $isFastBE = ($Env -in @('dev', 'staging') -and -not $FullBE)
+    $beModeLabel = if ($isFastBE) { "FAST (bin only, stripped bloat)" } else { "FULL" }
+    Write-Host "`n=== EMERGE BE BUILD ($($envConfig.Label) - $beModeLabel) ===" -ForegroundColor Magenta
     $projectFile  = Join-Path $RepoRoot "Emerge-Api\WebAPI\WebAPI.csproj"
     $solutionFile = Join-Path $RepoRoot "Emerge-Api\EmergeApi.sln"
+    $packagesDir  = Join-Path $RepoRoot "Emerge-Api\packages"
 
     # Locate MSBuild
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -132,20 +137,24 @@ if ($buildBE) {
     if (-not $msbuild) { throw "MSBuild.exe not found." }
     Write-Host "MSBuild : $msbuild" -ForegroundColor DarkGray
 
-    # NuGet restore
-    $nuget = $null
-    foreach ($c in @("$RepoRoot\Emerge-Api\.nuget\NuGet.exe", "$env:LOCALAPPDATA\NuGet\nuget.exe", "C:\ProgramData\chocolatey\bin\nuget.exe", "nuget.exe")) {
-        if (Get-Command $c -ErrorAction SilentlyContinue) { $nuget = $c; break }
-    }
-    if ($nuget) {
-        & $nuget restore $solutionFile
-        if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed (exit code $LASTEXITCODE)." }
+    # NuGet restore (skipped in FAST mode when packages/ already exists)
+    if ($isFastBE -and (Test-Path $packagesDir)) {
+        Write-Host "Skipping NuGet restore (packages/ exists; use -FullBE to force)." -ForegroundColor DarkGray
     } else {
-        & $msbuild $solutionFile /t:Restore /nologo /v:m
-        if ($LASTEXITCODE -ne 0) { throw "MSBuild restore failed (exit code $LASTEXITCODE)." }
+        $nuget = $null
+        foreach ($c in @("$RepoRoot\Emerge-Api\.nuget\NuGet.exe", "$env:LOCALAPPDATA\NuGet\nuget.exe", "C:\ProgramData\chocolatey\bin\nuget.exe", "nuget.exe")) {
+            if (Get-Command $c -ErrorAction SilentlyContinue) { $nuget = $c; break }
+        }
+        if ($nuget) {
+            & $nuget restore $solutionFile
+            if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed (exit code $LASTEXITCODE)." }
+        } else {
+            & $msbuild $solutionFile /t:Restore /nologo /v:m
+            if ($LASTEXITCODE -ne 0) { throw "MSBuild restore failed (exit code $LASTEXITCODE)." }
+        }
     }
 
-    # Build & publish (Release)
+    # Build & publish (Release, multi-core /m)
     if (Test-Path $beBuildDir) { Remove-Item $beBuildDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $beBuildDir | Out-Null
 
@@ -153,6 +162,7 @@ if ($buildBE) {
     $publishProfile = "$($solutionDir)WebAPI\Properties\PublishProfiles\deploy_emerge.pubxml"
     $msbuildArgs = @(
         $projectFile,
+        "/m",
         "/p:Configuration=Release",
         "/p:DeployOnBuild=true",
         "/p:PublishProfile=$publishProfile",
@@ -160,27 +170,38 @@ if ($buildBE) {
         "/p:DeleteExistingFiles=True",
         "/p:SolutionDir=$solutionDir"
     )
+    if ($isFastBE) {
+        $msbuildArgs += @("/p:DebugSymbols=false", "/p:DebugType=None")
+    }
     if ($Env -eq 'dev') { $msbuildArgs += "/p:ExcludeFoldersFromDeployment=Sql%3BSqlMigration" }
     $msbuildArgs += @("/nologo", "/v:m")
 
-    Write-Host "MSBuild pass 1 (Release)..."
+    Write-Host "Running MSBuild (Release, multi-core /m)..."
     & $msbuild @msbuildArgs
-    Write-Host "MSBuild pass 2 (Release)..."
-    & $msbuild @msbuildArgs
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $beBuildDir "bin"))) {
+        Write-Host "Retrying MSBuild pass 2..." -ForegroundColor Yellow
+        & $msbuild @msbuildArgs
+    }
     if ($LASTEXITCODE -ne 0 -or -not (Get-ChildItem $beBuildDir -ErrorAction SilentlyContinue)) {
         throw "BE MSBuild publish failed or output empty."
     }
 
-    # Pack archive (DEV/STAGING: bin folder only; PROD: full minus web.config)
+    # Pack archive (DEV/STAGING: bin/ only, stripped of .pdb/.xml/.dylib/arm64; PROD: full minus web.config)
     if (-not (Test-Path $winrar)) { throw "WinRAR not found at $winrar" }
     if (Test-Path $beRarPath) { Remove-Item $beRarPath -Force }
 
-    $rarArgs = @("a", "-r", "-ep1")
+    $beCompLevel = if ($isFastBE) { "-m1" } else { "-m3" }
+    $rarArgs = @("a", "-r", "-ep1", $beCompLevel)
     if ($rarPassword) { $rarArgs += "-p$rarPassword" }
     if ($Env -in @('dev', 'staging')) {
         $binDir = Join-Path $beBuildDir "bin"
         if (-not (Test-Path $binDir)) { throw "Publish bin folder not found: $binDir" }
-        Write-Host "Packing bin/ folder only for $($envConfig.Label)..." -ForegroundColor Cyan
+        if ($isFastBE) {
+            Write-Host "Packing bin/ (FAST: excluding *.pdb, *.xml, *.dylib, arm64)..." -ForegroundColor Cyan
+            $rarArgs += @("-x*.pdb", "-x*.xml", "-x*.dylib", "-x*\arm64\", "-x*\arm64\*")
+        } else {
+            Write-Host "Packing full bin/ folder for $($envConfig.Label)..." -ForegroundColor Cyan
+        }
         $rarArgs += @($beRarPath, $binDir)
     } else {
         $rarArgs += @("-xweb.config", $beRarPath, "$beBuildDir\*")
@@ -189,26 +210,36 @@ if ($buildBE) {
     & $winrar @rarArgs
     if ($LASTEXITCODE -gt 1) { throw "BE RAR creation failed (exit code $LASTEXITCODE)." }
     $beSizeMB = [math]::Round((Get-Item $beRarPath).Length / 1MB, 2)
-    Write-Host "BE Archive ready: $beRarPath ($beSizeMB MB)" -ForegroundColor Green
+    Write-Host "BE Archive ready ($beModeLabel): $beRarPath ($beSizeMB MB)" -ForegroundColor Green
 }
 
 # =============================================================================
 # 2. FRONTEND (UI) BUILD & PACK
 # =============================================================================
 if ($buildFE) {
-    Write-Host "`n=== EMERGE FE BUILD ($($envConfig.Label)) ===" -ForegroundColor Magenta
+    $isFastFE = ($Env -in @('dev', 'staging') -and -not $FullFE)
+    $feModeLabel = if ($isFastFE) { "FAST (app code only)" } else { "FULL" }
+    Write-Host "`n=== EMERGE FE BUILD ($($envConfig.Label) - $feModeLabel) ===" -ForegroundColor Magenta
     $appDir = Join-Path $RepoRoot "Emerge-UI\APP"
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm not found on PATH." }
 
     Push-Location $appDir
     try {
-        Write-Host "Running npm install..."
-        npm install
-        if ($LASTEXITCODE -ne 0) { throw "npm install failed." }
+        if ($isFastFE -and (Test-Path (Join-Path $appDir "node_modules"))) {
+            Write-Host "Skipping npm install (node_modules exists; use -FullFE to force)." -ForegroundColor DarkGray
+        } else {
+            Write-Host "Running npm install..."
+            npm install
+            if ($LASTEXITCODE -ne 0) { throw "npm install failed." }
+        }
 
-        Write-Host "Running build-translations.js..."
-        node build-translations.js
-        if ($LASTEXITCODE -ne 0) { throw "build-translations.js failed." }
+        if (Test-Path (Join-Path $appDir "build-translations.js")) {
+            Write-Host "Running build-translations.js..."
+            node build-translations.js
+            if ($LASTEXITCODE -ne 0) { throw "build-translations.js failed." }
+        } else {
+            Write-Host "Skipping build-translations.js (not present in this branch)." -ForegroundColor DarkGray
+        }
 
         Write-Host "Running npm run build..."
         npm run build
@@ -225,9 +256,13 @@ if ($buildFE) {
     if (Test-Path $feRarPath) { Remove-Item $feRarPath -Force }
 
     $excludeFolders = @(".claude", ".claude-documentations", "assets\video", "Configs", "node_modules", "XeroLandingPage")
+    if ($isFastFE) {
+        $excludeFolders += @("assets\plugins", "assets\lib", "assets\img", "assets\fonts", "assets\documents", "Oauth2LandingPage")
+    }
     $excludeFiles   = @("blpack.js", "build-translations.js", "build-archive.ps1", "build-archive.bat", "build-tracking-config.js", "*.md", "*.rar", "webpack.config.js", "package.json", "package-lock.json")
 
-    $rarArgs = @("a", "-r", "-ep1", "-m5")
+    $compLevel = if ($isFastFE) { "-m1" } else { "-m5" }
+    $rarArgs = @("a", "-r", "-ep1", $compLevel)
     foreach ($f in $excludeFolders) { $rarArgs += @("-x$f\", "-x$f\*") }
     foreach ($f in $excludeFiles)   { $rarArgs += "-x$f" }
     if ($rarPassword) { $rarArgs += "-p$rarPassword" }
@@ -236,7 +271,7 @@ if ($buildFE) {
     & $winrar @rarArgs
     if ($LASTEXITCODE -gt 1) { throw "FE RAR creation failed (exit code $LASTEXITCODE)." }
     $feSizeMB = [math]::Round((Get-Item $feRarPath).Length / 1MB, 2)
-    Write-Host "FE Archive ready: $feRarPath ($feSizeMB MB)" -ForegroundColor Green
+    Write-Host "FE Archive ready ($feModeLabel): $feRarPath ($feSizeMB MB)" -ForegroundColor Green
 }
 
 # =============================================================================

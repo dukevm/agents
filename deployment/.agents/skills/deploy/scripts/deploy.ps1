@@ -21,6 +21,8 @@ param(
     [string]$Branch = "",
 
     [switch]$BackupBE,
+    [switch]$FullBE,
+    [switch]$FullFE,
     [switch]$SkipPrecheck,
     [switch]$SkipPull,
     [switch]$DryRun,
@@ -47,17 +49,32 @@ function Resolve-TfExe {
     throw "TF.exe not found on PATH or at default Visual Studio location."
 }
 
-function Get-LatestEmergeReleaseBranch([string]$ReposRoot) {
-    $dirs = Get-ChildItem -Path $ReposRoot -Directory -Filter "Emerge-Release-*" -ErrorAction SilentlyContinue |
+function Get-EmergeReleaseBranches([string]$ReposRoot) {
+    return @(Get-ChildItem -Path $ReposRoot -Directory -Filter "Emerge-Release*" -ErrorAction SilentlyContinue |
         Sort-Object {
             if ($_.Name -match '^Emerge-Release-(\d+)\.(\d+)') {
                 [version]"$($Matches[1]).$($Matches[2])"
             } else {
                 [version]"0.0"
             }
-        } -Descending
-    if ($dirs -and $dirs.Count -gt 0) { return $dirs[0].Name }
-    return $null
+        } -Descending)
+}
+
+function Set-EnvKey([string]$EnvFilePath, [string]$Key, [string]$Value) {
+    if (-not (Test-Path $EnvFilePath)) { return }
+    $lines = @(Get-Content -Path $EnvFilePath -Encoding UTF8)
+    $updated = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match "^\s*$([regex]::Escape($Key))\s*=") {
+            $lines[$i] = "$Key=$Value"
+            $updated = $true
+            break
+        }
+    }
+    if (-not $updated) {
+        $lines += "$Key=$Value"
+    }
+    Set-Content -Path $EnvFilePath -Value $lines -Encoding UTF8
 }
 
 # 2. Run precheck unless skipped
@@ -75,11 +92,25 @@ $resolvedBranch = $Branch
 $resolvedBranchPath = ""
 
 if ($Project -eq 'em') {
+    $releaseDirs = Get-EmergeReleaseBranches $emergeReposRoot
+    $latestRelease = if ($releaseDirs.Count -gt 0) { $releaseDirs[0].Name } else { $null }
+
+    if ($Env -ne 'dev' -and $releaseDirs.Count -gt 0) {
+        Write-Host "`nAvailable Emerge release branches:" -ForegroundColor DarkCyan
+        foreach ($d in $releaseDirs) {
+            $mark = if ($d.Name -eq $latestRelease) { " (latest)" } else { "" }
+            Write-Host "  - $($d.Name)$mark"
+        }
+    }
+
     if ([string]::IsNullOrWhiteSpace($resolvedBranch)) {
         if ($Env -eq 'dev') {
             $resolvedBranch = if ($env:EMERGE_DEV_BRANCH) { $env:EMERGE_DEV_BRANCH } else { "Emerge-DEV" }
         } else {
-            $resolvedBranch = if ($env:EMERGE_RELEASE_BRANCH) { $env:EMERGE_RELEASE_BRANCH } else { Get-LatestEmergeReleaseBranch $emergeReposRoot }
+            $resolvedBranch = if ($env:EMERGE_RELEASE_BRANCH) { $env:EMERGE_RELEASE_BRANCH } else { $latestRelease }
+            if ($latestRelease -and $resolvedBranch -ne $latestRelease) {
+                Write-Host "[NOTE] Newer release folder available: $latestRelease (pass -Branch $latestRelease to switch)." -ForegroundColor Yellow
+            }
         }
     }
     $resolvedBranchPath = Join-Path $emergeReposRoot $resolvedBranch
@@ -94,6 +125,8 @@ if ($Project -eq 'em') {
             RepoRoot  = $resolvedBranchPath
         }
         if ($BackupBE) { $targetArgs['BackupBE'] = $true }
+        if ($FullBE)   { $targetArgs['FullBE']   = $true }
+        if ($FullFE)   { $targetArgs['FullFE']   = $true }
     }
 }
 elseif ($Project -eq 'sg') {
@@ -160,4 +193,12 @@ Write-Host "`n=== EXECUTING DEPLOYMENT ===" -ForegroundColor Green
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
     throw "Deployment script exited with code $LASTEXITCODE"
 }
+
+# 8. Persist deployed Emerge release branch to deployment\.env only if unset or changed (e.g. new Emerge-Release-14.5)
+if ($Project -eq 'em' -and $Env -in @('staging', 'prod') -and $resolvedBranch -like 'Emerge-Release*' -and $env:EMERGE_RELEASE_BRANCH -ne $resolvedBranch) {
+    $envFilePath = Join-Path $deployHubRoot ".env"
+    Set-EnvKey -EnvFilePath $envFilePath -Key "EMERGE_RELEASE_BRANCH" -Value $resolvedBranch
+    Write-Host "[env] Saved EMERGE_RELEASE_BRANCH=$resolvedBranch to $envFilePath" -ForegroundColor DarkGray
+}
+
 Write-Host "`n=== DEPLOYMENT FINISHED ===" -ForegroundColor Green

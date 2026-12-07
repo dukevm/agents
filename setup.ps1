@@ -91,8 +91,37 @@ Warn-IfMissingPath $winrarPath "WinRAR"
 
 # ── 2. Emerge Config ─────────────────────────────────────────────────────────
 Write-Host "`n--- 2. Emerge (em) Config ---" -ForegroundColor Magenta
-$emergeDevBranch     = Prompt-Value "Emerge dev branch folder" "EMERGE_DEV_BRANCH" "Emerge-DEV"
-$emergeReleaseBranch = Prompt-Value "Emerge release branch (blank = auto-detect latest)" "EMERGE_RELEASE_BRANCH" ""
+$emergeDevBranch = Prompt-Value "Emerge dev branch folder" "EMERGE_DEV_BRANCH" "Emerge-DEV"
+
+# Discover Emerge-Release* folders under EMERGE_REPOS_ROOT
+$expandedReposRoot = [Environment]::ExpandEnvironmentVariables($emergeReposRoot)
+$releaseDirs = @()
+if (Test-Path $expandedReposRoot) {
+    $releaseDirs = @(Get-ChildItem -Path $expandedReposRoot -Directory -Filter "Emerge-Release*" -ErrorAction SilentlyContinue |
+        Sort-Object {
+            if ($_.Name -match '^Emerge-Release-(\d+)\.(\d+)') { [version]"$($Matches[1]).$($Matches[2])" } else { [version]"0.0" }
+        } -Descending)
+}
+
+if ($releaseDirs.Count -gt 0) {
+    Write-Host "Found Emerge release branches in ${expandedReposRoot}:" -ForegroundColor Cyan
+    for ($i = 0; $i -lt $releaseDirs.Count; $i++) {
+        $tag = if ($i -eq 0) { " (latest)" } else { "" }
+        Write-Host "  [$($i + 1)] $($releaseDirs[$i].Name)$tag"
+    }
+    $suggestedRelease = $releaseDirs[0].Name
+    $rawRelease = (Read-Host "Select Emerge release branch [1-$($releaseDirs.Count)] or type name [$suggestedRelease]").Trim()
+    if ([string]::IsNullOrWhiteSpace($rawRelease)) {
+        $emergeReleaseBranch = $suggestedRelease
+    } elseif ($rawRelease -match '^\d+$' -and [int]$rawRelease -ge 1 -and [int]$rawRelease -le $releaseDirs.Count) {
+        $emergeReleaseBranch = $releaseDirs[[int]$rawRelease - 1].Name
+    } else {
+        $emergeReleaseBranch = $rawRelease
+    }
+} else {
+    $emergeReleaseBranch = Prompt-Value "Emerge release branch (e.g. Emerge-Release-14.4)" "EMERGE_RELEASE_BRANCH" ""
+}
+
 $emergeStagingServer = Prompt-Value "Emerge DEV/Staging server IP" "EMERGE_STAGING_SERVER" "192.168.8.222"
 $emergeDeployUser    = Prompt-Value "Emerge WinRM deploy user" "EMERGE_DEPLOY_USER" "DeployAgent"
 $emergeStagingPwd    = Prompt-Secret "Emerge DEV/Staging deploy password" "EMERGE_STAGING_PASSWORD"
