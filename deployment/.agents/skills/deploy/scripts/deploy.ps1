@@ -1,11 +1,10 @@
 <#
 .SYNOPSIS
-    Unified deployment dispatcher for Emerge (em) and Sugir (sg) across dev/staging/prod.
+    Unified non-interactive deployment dispatcher for Emerge (em) and Sugir (sg).
 .EXAMPLE
-    .\deploy.ps1 -Project em -Env dev -DryRun
+    .\deploy.ps1 -Project em -Env staging -Component be -DryRun
     .\deploy.ps1 -Project em -Env staging -Component be
-    .\deploy.ps1 -Project sg -Env staging -Component api
-    .\deploy.ps1 -Project sg -Env prod -Component all -ForceProd
+    .\deploy.ps1 -Project sg -Env dev -Component api
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -36,9 +35,10 @@ if (Test-Path $loadEnvScript) {
     . $loadEnvScript
 }
 
-$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
+$deployHubRoot   = "C:\Users\minhduc\Desktop\emerge\agents\deployment"
+$legacyRoot      = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
 $emergeReposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { "C:\Users\minhduc\Desktop\emerge\repos" }
-$sugirRepoRoot = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
+$sugirRepoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
 
 function Resolve-TfExe {
     $cmd = Get-Command tf -ErrorAction SilentlyContinue
@@ -69,10 +69,11 @@ if (-not $SkipPrecheck) {
     & $precheckScript @preArgs
 }
 
-# 3. Resolve target script & interactive answers
+# 3. Resolve target standalone script & arguments
 $targetScript = ""
-$stdinLines = @()
+$targetArgs = @{}
 $resolvedBranch = $Branch
+$resolvedBranchPath = ""
 
 if ($Project -eq 'em') {
     if ([string]::IsNullOrWhiteSpace($resolvedBranch)) {
@@ -89,48 +90,20 @@ if ($Project -eq 'em') {
     } elseif ($Component -eq 'xero') {
         $targetScript = Join-Path $legacyRoot "staging\_XERO-BUILD-AND-DEPLOY.ps1"
     } else {
-        $targetScript = Join-Path $legacyRoot "staging\_ALL-BUILD-AND-DEPLOY.ps1"
-
-        $compChoice = switch ($Component) {
-            'all' { '1' }
-            'be'  { '2' }
-            'api' { '2' }
-            'fe'  { '3' }
-            'web' { '3' }
-            default { throw "Component '$Component' is not supported for Emerge (use all, be, fe, public-api, xero)." }
+        $targetScript = Join-Path $deployHubRoot "emerge\deploy-emerge.ps1"
+        $targetArgs = @{
+            Env       = $Env
+            Component = $Component
+            RepoRoot  = $resolvedBranchPath
         }
-
-        $envChoice = switch ($Env) {
-            'dev'     { '1' }
-            'staging' { '2' }
-            'prod'    { '3' }
-        }
-
-        $stdinLines = @($compChoice, $envChoice, $resolvedBranchPath)
-        if ($Env -eq 'staging' -and ($compChoice -eq '1' -or $compChoice -eq '2')) {
-            $stdinLines += $(if ($BackupBE) { 'y' } else { 'n' })
-        }
+        if ($BackupBE) { $targetArgs['BackupBE'] = $true }
     }
 }
 elseif ($Project -eq 'sg') {
-    $compChoice = switch ($Component) {
-        'all'         { '1' }
-        'api'         { '2' }
-        'be'          { '2' }
-        'web'         { '3' }
-        'fe'          { '3' }
-        'mailfetcher' { '4' }
-        'mf'          { '4' }
-        default { throw "Component '$Component' is not supported for Sugir (use all, api, web, mailfetcher)." }
-    }
-
-    if ($Env -eq 'prod') {
-        $targetScript = Join-Path $legacyRoot "prod\sugir\_SUGIR-ALL-BUILD-AND-BACKUP-PROD.ps1"
-        $stdinLines = @($compChoice)
-    } else {
-        $targetScript = Join-Path $legacyRoot "staging\_SUGIR-ALL-BUILD-AND-DEPLOY.ps1"
-        $envChoice = if ($Env -eq 'dev') { '1' } else { '2' }
-        $stdinLines = @($compChoice, $envChoice)
+    $targetScript = Join-Path $deployHubRoot "sugir\deploy-sugir.ps1"
+    $targetArgs = @{
+        Env       = $Env
+        Component = $Component
     }
 }
 
@@ -149,9 +122,6 @@ if ($resolvedBranch) {
 }
 Write-Host "Script     : $targetScript"
 Write-Host "Pull Latest: $(if ($SkipPull) { 'SKIPPED' } else { 'YES (before build)' })"
-if ($stdinLines.Count -gt 0) {
-    Write-Host "Menu Inputs: $($stdinLines -join ' -> ')"
-}
 
 if ($DryRun) {
     Write-Host "`n[DRY-RUN] No changes executed." -ForegroundColor Yellow
@@ -187,17 +157,10 @@ if (-not $SkipPull) {
     }
 }
 
-# 7. Execute target script
+# 7. Execute standalone script directly (non-interactive)
 Write-Host "`n=== EXECUTING DEPLOYMENT ===" -ForegroundColor Green
-if ($stdinLines.Count -gt 0) {
-    # Append blank line for any trailing "Press ENTER to exit" prompt
-    $allInputs = $stdinLines + @("")
-    $allInputs | powershell -NoProfile -ExecutionPolicy Bypass -File $targetScript
-} else {
-    powershell -NoProfile -ExecutionPolicy Bypass -File $targetScript
-}
-
-if ($LASTEXITCODE -ne 0) {
+& $targetScript @targetArgs
+if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
     throw "Deployment script exited with code $LASTEXITCODE"
 }
 Write-Host "`n=== DEPLOYMENT FINISHED ===" -ForegroundColor Green
