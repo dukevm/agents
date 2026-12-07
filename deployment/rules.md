@@ -18,7 +18,7 @@
 
 Before building any component (`dev`, `staging`, or `prod`), always pull the latest code from source control:
 - **Emerge (`em`):** `tf get . /recursive /noprompt` inside the target branch folder (`Emerge-DEV` or latest `Emerge-Release-*`).
-- **Sugir (`sg`):** `git pull` inside `C:\Users\minhduc\Desktop\emerge\sugir`.
+- **Sugir (`sg`):** `git pull` inside `$env:SUGIR_REPO_ROOT` (default `%USERPROFILE%\Desktop\emerge\sugir`).
 
 *(Handled automatically by `deploy.ps1` before running the build script.)*
 

@@ -9,7 +9,7 @@ description: >-
 
 # Deploy Skill (`/deploy em|sg dev|staging|prod [component]`)
 
-Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from `C:\Users\minhduc\Desktop\emerge\agents\deployment\`.
+Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from the `deployment/` folder of the `agents` repository.
 
 ## Invocation Syntax
 
@@ -18,8 +18,8 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from `C:\Use
 ```
 
 - **`<project>`**:
-  - `em` — Emerge (`C:\Users\minhduc\Desktop\emerge\repos`, TFS)
-  - `sg` — Sugir (`C:\Users\minhduc\Desktop\emerge\sugir`, Git)
+  - `em` — Emerge (`$env:EMERGE_REPOS_ROOT`, default `%USERPROFILE%\Desktop\emerge\repos`, TFS)
+  - `sg` — Sugir (`$env:SUGIR_REPO_ROOT`, default `%USERPROFILE%\Desktop\emerge\sugir`, Git)
 - **`<env>`**: `dev` | `staging` | `prod`
 - **`[component]`** *(optional, defaults to `all`)*:
   - Emerge (`em`): `all` (BE + FE), `be` (`api`), `fe` (`web`), `public-api`, `xero`
@@ -29,9 +29,9 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from `C:\Use
 
 0. **Read [rules.md](../../../rules.md)** and enforce all environment risk tiers, branch checks, and security red-flag blockers before proceeding.
 
-1. **Always run a dry-run + pre-check first:**
+1. **Always run a dry-run + pre-check first** (using `./scripts/deploy.ps1` relative to this skill directory):
    ```powershell
-   & "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\deploy.ps1" -Project <em|sg> -Env <dev|staging|prod> -Component <component> -DryRun
+   & "<skill-dir>\scripts\deploy.ps1" -Project <em|sg> -Env <dev|staging|prod> -Component <component> -DryRun
    ```
    - This loads `.env` (without printing secret values), runs `precheck.ps1` (`tf status .` for Emerge or `git status` for Sugir), and prints the exact target branch, component, and underlying script.
 
@@ -45,14 +45,14 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from `C:\Use
 4. **Execute the deployment:**
    ```powershell
    # dev / staging
-   & "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\deploy.ps1" -Project <em|sg> -Env <dev|staging> -Component <component> -SkipPrecheck
+   & "<skill-dir>\scripts\deploy.ps1" -Project <em|sg> -Env <dev|staging> -Component <component> -SkipPrecheck
 
    # prod (ONLY after explicit user confirmation)
-   & "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\deploy.ps1" -Project <em|sg> -Env prod -Component <component> -SkipPrecheck -ForceProd
+   & "<skill-dir>\scripts\deploy.ps1" -Project <em|sg> -Env prod -Component <component> -SkipPrecheck -ForceProd
    ```
 
 ## Security & Credentials
-- Local overrides & secrets live in `C:\Users\minhduc\Desktop\emerge\agents\deployment\.env` (gitignored).
+- Local overrides & secrets live in `deployment/.env` (gitignored, resolved automatically by `load-env.ps1`).
 - **Never** read and print `.env` values into chat or logs.
 - Reference docs:
   - [emerge/README.md](../../../emerge/README.md)

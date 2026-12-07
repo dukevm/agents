@@ -5,7 +5,7 @@ This folder centralizes deployment orchestration, rules, and skills for **Emerge
 ## Folder Structure
 
 ```text
-C:\Users\minhduc\Desktop\emerge\agents\deployment\
+<AGENTS_ROOT>\deployment\
 ├── AGENTS.md                          # Workspace overview & folder map (this file)
 ├── rules.md                           # Mandatory deployment safety & security rules
 ├── .gitignore                         # Excludes .env, logs, and build artifacts
@@ -29,10 +29,10 @@ C:\Users\minhduc\Desktop\emerge\agents\deployment\
 
 | Alias | Project | Source Path | VCS | Branches |
 |---|---|---|---|---|
-| `em` | **Emerge** | `C:\Users\minhduc\Desktop\emerge\repos` | TFS (`tf.exe`) | `Emerge-DEV` (dev), `Emerge-Release-*` (release, latest e.g. `Emerge-Release-14.4`) |
-| `sg` | **Sugir** | `C:\Users\minhduc\Desktop\emerge\sugir` | Git (`git`) | Feature/dev branches, `master` (prod) |
+| `em` | **Emerge** | `%USERPROFILE%\Desktop\emerge\repos` (configurable in `.env`) | TFS (`tf.exe`) | `Emerge-DEV` (dev), `Emerge-Release-*` (release, latest e.g. `Emerge-Release-14.4`) |
+| `sg` | **Sugir** | `%USERPROFILE%\Desktop\emerge\sugir` (configurable in `.env`) | Git (`git`) | Feature/dev branches, `master` (prod) |
 
-Existing PowerShell build/deploy pipelines live in `C:\Users\minhduc\Desktop\emerge\deployment\`.
+Standalone PowerShell pipelines live in `emerge/deploy-emerge.ps1` and `sugir/deploy-sugir.ps1` (legacy scripts fallback via `LEGACY_DEPLOY_ROOT` in `.env`).
 
 ## Mandatory Safety Rules
 

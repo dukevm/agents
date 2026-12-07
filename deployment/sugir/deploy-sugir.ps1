@@ -18,15 +18,16 @@ param(
 $ErrorActionPreference = "Stop"
 
 # Load .env if not already loaded
-$loadEnv = "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\load-env.ps1"
+$deployHubRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$loadEnv = Join-Path $deployHubRoot ".agents\skills\deploy\scripts\load-env.ps1"
 if (Test-Path $loadEnv) { . $loadEnv }
 
 $buildAPI = ($Component -in @('all', 'api', 'be'))
 $buildWEB = ($Component -in @('all', 'web', 'fe'))
 $buildMF  = ($Component -in @('mailfetcher', 'mf'))
 
-$repoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
-$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
+$repoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
+$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
 $winrar     = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
 $serverIP   = if ($env:SUGIR_STAGING_SERVER) { $env:SUGIR_STAGING_SERVER } else { "192.168.8.222" }
 $username   = if ($env:SUGIR_STAGING_USER) { $env:SUGIR_STAGING_USER } else { "DeployAgent" }

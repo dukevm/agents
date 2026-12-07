@@ -1,6 +1,6 @@
 # Sugir (`sg`) Deployment Reference
 
-- **Source Root:** `C:\Users\minhduc\Desktop\emerge\sugir`
+- **Source Root:** `$env:SUGIR_REPO_ROOT` (default `%USERPROFILE%\Desktop\emerge\sugir`)
 - **VCS:** Git (`git`)
 - **Components:**
   - `src\Sugir.Api\Sugir.Api.csproj` (`api` / `be`)
@@ -11,9 +11,9 @@
 
 | Environment | Target IIS / Service | Primary Script |
 |---|---|---|
-| `dev` | `SugirApi-DEV` / `SugirUI-DEV` (`192.168.8.222`) | `C:\Users\minhduc\Desktop\emerge\deployment\staging\_SUGIR-ALL-BUILD-AND-DEPLOY.ps1` (Option 1: DEV) |
-| `staging` | `SugirApi` / `SugirUI` (`192.168.8.222`) | `C:\Users\minhduc\Desktop\emerge\deployment\staging\_SUGIR-ALL-BUILD-AND-DEPLOY.ps1` (Option 2: STAGING) |
-| `prod` | `SugirAPI` / `SugirUI` / `SugirMailFetcher` (`52.56.146.47`) | `C:\Users\minhduc\Desktop\emerge\deployment\prod\sugir\_SUGIR-ALL-BUILD-AND-BACKUP-PROD.ps1` |
+| `dev` | `SugirApi-DEV` / `SugirUI-DEV` (`192.168.8.222`) | `./deploy-sugir.ps1 -Env dev` |
+| `staging` | `SugirApi` / `SugirUI` (`192.168.8.222`) | `./deploy-sugir.ps1 -Env staging` |
+| `prod` | `SugirAPI` / `SugirUI` / `SugirMailFetcher` (`52.56.146.47`) | `./deploy-sugir.ps1 -Env prod` (packs RAR; SSH script in `$LEGACY_DEPLOY_ROOT\prod\sugir\`) |
 
 ## Supported Components (`/deploy sg <env> [component]`)
 
@@ -27,4 +27,4 @@
 ## Notes
 - Always run `precheck.ps1 -Project sg -Env <env>` before deploying to inspect current Git branch and uncommitted changes (`git status --short`).
 - `prod` script switches to `master` and deploys over SSH with automatic backup — always confirm with the user and pass `-ForceProd`.
-- Recommended cleanup: migrate hardcoded SSH credentials in `_SUGIR-ALL-BUILD-AND-BACKUP-PROD.ps1` to read from `C:\Users\minhduc\Desktop\emerge\agents\deployment\.env`.
+- Credentials load from `deployment/.env` first, with automatic fallback to `$LEGACY_DEPLOY_ROOT\staging-deploypwd.txt`.

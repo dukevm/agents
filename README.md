@@ -46,7 +46,7 @@ Copy-Item .\deployment\.env.example .\deployment\.env
 1. Ensure Visual Studio Team Explorer's folder is on your Windows User `PATH` so `tf` works in any terminal.
 2. Store your TFS Windows credential once (persists across reboots):
    ```powershell
-   cmdkey /add:192.168.8.222 /user:"duke" /pass
+   cmdkey /add:192.168.8.222 /user:"<YOUR_TFS_USERNAME>" /pass
    ```
    *(Must use `/add:`, not `/generic:`.)*
 
@@ -79,7 +79,8 @@ The `deploy` skill is registered globally (`~/.gemini/config/skills/deploy/SKILL
 You can also invoke `deploy.ps1` directly without an agent:
 
 ```powershell
-$deploy = "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\deploy.ps1"
+# From the root of this repo (or replace with your local path, e.g. $env:USERPROFILE\Desktop\emerge\agents\...)
+$deploy = ".\deployment\.agents\skills\deploy\scripts\deploy.ps1"
 
 # Dry-run (pre-check + plan only, no build or deploy)
 & $deploy -Project em -Env staging -Component be -DryRun

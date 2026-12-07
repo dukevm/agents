@@ -21,14 +21,15 @@ param(
 $ErrorActionPreference = "Stop"
 
 # Load .env if not already loaded
-$loadEnv = "C:\Users\minhduc\Desktop\emerge\agents\deployment\.agents\skills\deploy\scripts\load-env.ps1"
+$deployHubRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$loadEnv = Join-Path $deployHubRoot ".agents\skills\deploy\scripts\load-env.ps1"
 if (Test-Path $loadEnv) { . $loadEnv }
 
 $buildBE = ($Component -in @('all', 'be', 'api'))
 $buildFE = ($Component -in @('all', 'fe', 'web'))
 
-$reposRoot  = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { "C:\Users\minhduc\Desktop\emerge\repos" }
-$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
+$reposRoot  = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
+$legacyRoot = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
 $winrar     = if ($env:WINRAR_PATH) { $env:WINRAR_PATH } else { "C:\Program Files\WinRAR\rar.exe" }
 $serverIP   = if ($env:EMERGE_STAGING_SERVER) { $env:EMERGE_STAGING_SERVER } else { "192.168.8.222" }
 $username   = if ($env:EMERGE_DEPLOY_USER) { $env:EMERGE_DEPLOY_USER } else { "DeployAgent" }
@@ -103,7 +104,7 @@ if ($Env -ne 'prod') {
 
 $buildBase  = Join-Path $PSScriptRoot "_build"
 $beBuildDir = Join-Path $buildBase "be_output"
-$beRarPath  = Join-Path $buildBase "duke-bin.rar"
+$beRarPath  = Join-Path $buildBase "emerge-bin.rar"
 $feRarPath  = Join-Path $buildBase "fe-app.rar"
 New-Item -ItemType Directory -Force -Path $buildBase | Out-Null
 
@@ -271,7 +272,7 @@ try {
             } -ArgumentList $envConfig.BEBackupSrc, $envConfig.BEBackupRoot
         }
 
-        Copy-Item $beRarPath -Destination "$($envConfig.BEDest)\duke-bin.rar" -ToSession $session -Force
+        Copy-Item $beRarPath -Destination "$($envConfig.BEDest)\emerge-bin.rar" -ToSession $session -Force
         Invoke-Command -Session $session -ScriptBlock {
             param($rarPath, $destPath, $pwd)
             $ErrorActionPreference = "Stop"
@@ -281,7 +282,7 @@ try {
             if ($LASTEXITCODE -gt 1) { throw "Remote WinRAR extract failed (exit code $LASTEXITCODE)." }
             Remove-Item $rarPath -Force
             Write-Host "BE extraction completed."
-        } -ArgumentList "$($envConfig.BEDest)\duke-bin.rar", $envConfig.BEDest, $rarPassword
+        } -ArgumentList "$($envConfig.BEDest)\emerge-bin.rar", $envConfig.BEDest, $rarPassword
         Write-Host "EMERGE BE DEPLOYED!" -ForegroundColor Green
     }
 

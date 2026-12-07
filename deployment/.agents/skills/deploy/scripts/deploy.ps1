@@ -35,10 +35,10 @@ if (Test-Path $loadEnvScript) {
     . $loadEnvScript
 }
 
-$deployHubRoot   = "C:\Users\minhduc\Desktop\emerge\agents\deployment"
-$legacyRoot      = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { "C:\Users\minhduc\Desktop\emerge\deployment" }
-$emergeReposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { "C:\Users\minhduc\Desktop\emerge\repos" }
-$sugirRepoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
+$deployHubRoot   = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
+$legacyRoot      = if ($env:LEGACY_DEPLOY_ROOT) { $env:LEGACY_DEPLOY_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\deployment" }
+$emergeReposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
+$sugirRepoRoot   = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
 
 function Resolve-TfExe {
     $cmd = Get-Command tf -ErrorAction SilentlyContinue

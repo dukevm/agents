@@ -46,7 +46,7 @@ function Get-LatestEmergeReleaseBranch([string]$ReposRoot) {
 }
 
 if ($Project -eq 'em') {
-    $reposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { "C:\Users\minhduc\Desktop\emerge\repos" }
+    $reposRoot = if ($env:EMERGE_REPOS_ROOT) { $env:EMERGE_REPOS_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\repos" }
 
     if ([string]::IsNullOrWhiteSpace($Branch)) {
         if ($Env -eq 'dev') {
@@ -77,7 +77,7 @@ if ($Project -eq 'em') {
     }
 }
 elseif ($Project -eq 'sg') {
-    $sugirRoot = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { "C:\Users\minhduc\Desktop\emerge\sugir" }
+    $sugirRoot = if ($env:SUGIR_REPO_ROOT) { $env:SUGIR_REPO_ROOT } else { Join-Path $env:USERPROFILE "Desktop\emerge\sugir" }
     if (-not (Test-Path $sugirRoot)) {
         throw "Sugir repo not found: $sugirRoot"
     }

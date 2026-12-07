@@ -1,6 +1,6 @@
 # Emerge (`em`) Deployment Reference
 
-- **Source Root:** `C:\Users\minhduc\Desktop\emerge\repos`
+- **Source Root:** `$env:EMERGE_REPOS_ROOT` (default `%USERPROFILE%\Desktop\emerge\repos`)
 - **VCS:** TFS (`tf.exe`)
 - **Branches:**
   - `Emerge-DEV` → Development branch (default for `dev`)
@@ -10,11 +10,11 @@
 
 | Environment | Default Branch | Target IIS / Action | Primary Script |
 |---|---|---|---|
-| `dev` | `Emerge-DEV` | `DEV-EmergeApi` / `DEV-EmergeWeb` | `C:\Users\minhduc\Desktop\emerge\deployment\staging\_ALL-BUILD-AND-DEPLOY.ps1` (Option 1: DEV) |
-| `staging` | Latest `Emerge-Release-*` | `EmergeApi` / `EmergeWeb` (optional BE backup) | `C:\Users\minhduc\Desktop\emerge\deployment\staging\_ALL-BUILD-AND-DEPLOY.ps1` (Option 2: STAGING) |
-| `prod` (pack RAR) | Latest `Emerge-Release-*` | Build & pack RAR for manual/controlled deploy | `C:\Users\minhduc\Desktop\emerge\deployment\staging\_ALL-BUILD-AND-DEPLOY.ps1` (Option 3: PRODUCTION) |
-| `prod` (push bin) | Latest `Emerge-Release-*` | Push to ASIA / EU / CHINA prod servers | `C:\Users\minhduc\Desktop\emerge\deployment\prod\_PRODUCTION-DEPLOY-BIN.ps1` |
-| `prod` (hotpatch) | Latest `Emerge-Release-*` | Targeted hotpatch deploy | `C:\Users\minhduc\Desktop\emerge\deployment\prod\_PROD-HOTPATCH-DEPLOY.ps1` |
+| `dev` | `Emerge-DEV` | `DEV-EmergeApi` / `DEV-EmergeWeb` | `./deploy-emerge.ps1 -Env dev` |
+| `staging` | Latest `Emerge-Release-*` | `EmergeApi` / `EmergeWeb` | `./deploy-emerge.ps1 -Env staging` |
+| `prod` (pack RAR) | Latest `Emerge-Release-*` | Build & pack RAR for manual/controlled deploy | `./deploy-emerge.ps1 -Env prod` |
+| `prod` (push bin) | Latest `Emerge-Release-*` | Push to ASIA / EU / CHINA prod servers | `$LEGACY_DEPLOY_ROOT\prod\_PRODUCTION-DEPLOY-BIN.ps1` |
+| `prod` (hotpatch) | Latest `Emerge-Release-*` | Targeted hotpatch deploy | `$LEGACY_DEPLOY_ROOT\prod\_PROD-HOTPATCH-DEPLOY.ps1` |
 
 ## Supported Components (`/deploy em <env> [component]`)
 
@@ -29,5 +29,5 @@
 ## Notes
 - **Pull latest before build:** Always run `tf get . /recursive /noprompt` before building (`deploy.ps1` does this automatically).
 - **BE `dev` / `staging` packaging:** Build in `Release` mode and copy/deploy **only the `bin` folder** to the server (no other files — matches `_ALL-BUILD-AND-DEPLOY.ps1`).
-- Existing staging/dev scripts currently read `C:\Users\minhduc\Desktop\emerge\deployment\staging-deploypwd.txt` (DPAPI-encrypted for your Windows user).
+- Credentials load from `deployment/.env` first, with automatic fallback to `$LEGACY_DEPLOY_ROOT\staging-deploypwd.txt` (DPAPI-encrypted for your Windows user).
 - Always run `precheck.ps1 -Project em -Env <env>` before deploying to verify TFS pending edits (`tf status . /recursive /format:brief /noprompt`).
