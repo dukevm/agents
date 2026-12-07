@@ -41,7 +41,7 @@ Before building any component (`dev`, `staging`, or `prod`), always pull the lat
 ## 4. Build & Packaging Rules
 
 - **Emerge BE (`dev` & `staging`):** Uses **Fast Mode by default** — multi-core single-pass `Release` build (`/m`), skips NuGet restore when `packages/` exists, deploys **only `bin/`** stripped of zero-runtime bloat (`*.pdb`, `*.xml`, `*.dylib`, `arm64\`), and packs with fast WinRAR `-m1`. Pass `-FullBE` to force NuGet restore and full `bin/`.
-- **Emerge FE (`dev` & `staging`):** Uses **Fast Mode by default** — skips `npm install` when `node_modules` exists, uses fast WinRAR `-m1`, and excludes static vendor/media folders (`assets\plugins`, `assets\lib`, `assets\img`, `assets\fonts`, `assets\documents`, `assets\video`, `Oauth2LandingPage`, `XeroLandingPage`). Pass `-FullFE` when new images, libraries, or npm packages were added.
+- **Emerge FE (`dev` & `staging`):** Uses **Fast Mode by default** — skips `npm install` when `node_modules` exists, uses fast WinRAR `-m1`, and excludes static vendor/media folders (`assets\plugins`, `assets\lib\angular`, `assets\lib\Microsoft.AspNet.SignalR.JS`, `assets\img`, `assets\fonts`, `assets\documents`, `assets\video`, `Oauth2LandingPage`, `XeroLandingPage`) while **keeping `assets\lib\base\`** (translation files). Pass `-FullFE` when new images, libraries, or npm packages were added.
 
 ---
 

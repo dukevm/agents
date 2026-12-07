@@ -257,7 +257,7 @@ if ($buildFE) {
 
     $excludeFolders = @(".claude", ".claude-documentations", "assets\video", "Configs", "node_modules", "XeroLandingPage")
     if ($isFastFE) {
-        $excludeFolders += @("assets\plugins", "assets\lib", "assets\img", "assets\fonts", "assets\documents", "Oauth2LandingPage")
+        $excludeFolders += @("assets\plugins", "assets\lib\angular", "assets\lib\Microsoft.AspNet.SignalR.JS", "assets\img", "assets\fonts", "assets\documents", "Oauth2LandingPage")
     }
     $excludeFiles   = @("blpack.js", "build-translations.js", "build-archive.ps1", "build-archive.bat", "build-tracking-config.js", "*.md", "*.rar", "webpack.config.js", "package.json", "package-lock.json")
 

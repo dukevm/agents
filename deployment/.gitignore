@@ -9,3 +9,5 @@ logs/
 *.rar
 *.zip
 _build/
+_hotfix/
+**/_hotfix/

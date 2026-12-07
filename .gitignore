@@ -10,6 +10,8 @@ logs/
 *.rar
 *.zip
 _build/
+_hotfix/
+**/_hotfix/
 
 # OS / IDE noise
 .DS_Store

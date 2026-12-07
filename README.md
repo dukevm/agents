@@ -18,7 +18,8 @@ agents/
 │   ├── .env.example                               # Config & credentials template
 │   ├── emerge/
 │   │   ├── README.md                              # Emerge branch/component reference
-│   │   └── deploy-emerge.ps1                      # Standalone non-interactive Emerge pipeline
+│   │   ├── deploy-emerge.ps1                      # Standalone non-interactive Emerge pipeline
+│   │   └── deploy-emerge-hotfix.ps1               # Prod hotfix packager + remote backup puller
 │   ├── sugir/
 │   │   ├── README.md                              # Sugir component reference
 │   │   └── deploy-sugir.ps1                       # Standalone non-interactive Sugir pipeline
@@ -77,6 +78,7 @@ The `deploy` skill is registered globally (`~/.gemini/config/skills/deploy/SKILL
 | `/deploy sg dev api` | Pulls latest `sugir`, builds API, deploys to `SugirApi-DEV` |
 | `/deploy sg staging` | Pulls latest `sugir`, builds API + Web, deploys to Staging |
 | `/deploy sg staging mailfetcher` | Pulls latest `sugir`, builds & restarts `SugirMailFetcher` service |
+| `/deploy em prod hotfix 19863,19864` | Inspects TFS changesets, builds changed BE `.dll`/`.pdb` + stages changed FE files into `deployment\emerge\_hotfix\yyyyMMdd\`, pulls live backups from ASIA/CHINA/EU, then **stops for manual review & upload** |
 | `/deploy em prod` / `/deploy sg prod` | Runs pre-check + dry-run and **pauses for explicit confirmation** before packing/deploying |
 
 ---
@@ -98,6 +100,12 @@ $deploy = ".\deployment\.agents\skills\deploy\scripts\deploy.ps1"
 # Deploy a specific Emerge branch override
 & $deploy -Project em -Env staging -Component be -Branch "Emerge-Release-14.3"
 
+# Emerge Production Hotfix (dry-run preview from one or multiple TFS changesets)
+& $deploy -Project em -Env prod -Component hotfix -Changesets 19863,19864 -DryRun
+
+# Emerge Production Hotfix (stage BE/FE + pull live backups from ASIA/CHINA/EU -> stops for manual upload)
+& $deploy -Project em -Env prod -Component hotfix -Changesets 19863,19864
+
 # Sugir staging API + Web
 & $deploy -Project sg -Env staging -Component all
 
@@ -115,6 +123,9 @@ $deploy = ".\deployment\.agents\skills\deploy\scripts\deploy.ps1"
 | `-BackupBE` | Enables remote BE backup on Emerge staging |
 | `-FullBE` | Forces full Emerge BE deploy (NuGet restore + full `bin/` including `.pdb`) on `dev`/`staging` |
 | `-FullFE` | Forces full Emerge FE deploy (`npm install` + static vendor/media folders) on `dev`/`staging` |
+| `-Changesets <ids>` | Comma-separated TFS changeset IDs for `em prod hotfix` (e.g. `19863,19864`) |
+| `-Regions <list>` | Prod regions for hotfix backup pull (default: `asia,china,eu`) |
+| `-SkipRemoteBackup` | Skips pulling live backups from prod servers during hotfix staging |
 | `-ForceProd` | Required safety switch for `prod` deployments |
 
 ---

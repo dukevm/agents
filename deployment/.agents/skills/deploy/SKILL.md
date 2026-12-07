@@ -22,7 +22,7 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from the `de
   - `sg` — Sugir (`$env:SUGIR_REPO_ROOT`, default `%USERPROFILE%\Desktop\emerge\sugir`, Git)
 - **`<env>`**: `dev` | `staging` | `prod`
 - **`[component]`** *(optional, defaults to `all`)*:
-  - Emerge (`em`): `all` (BE + FE), `be` (`api`), `fe` (`web`), `public-api`, `xero`
+  - Emerge (`em`): `all` (BE + FE), `be` (`api`), `fe` (`web`), `hotfix` (prod changeset-based staging + remote backup pull, pass `-Changesets 19863,19864`)
   - Sugir (`sg`): `all` (API + Web), `api` (`be`), `web` (`fe`), `mailfetcher` (`mf`)
 
 ## Procedure

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Unified non-interactive deployment dispatcher for Emerge (em) and Sugir (sg).
 .EXAMPLE
@@ -15,16 +15,19 @@ param(
     [ValidateSet('dev', 'staging', 'prod')]
     [string]$Env,
 
-    [ValidateSet('all', 'be', 'fe', 'api', 'web', 'mailfetcher', 'mf', 'public-api', 'xero')]
+    [ValidateSet('all', 'be', 'fe', 'api', 'web', 'mailfetcher', 'mf', 'public-api', 'xero', 'hotfix')]
     [string]$Component = 'all',
 
     [string]$Branch = "",
+    [string[]]$Changesets = @(),
+    [string[]]$Regions = @("asia", "china", "eu"),
 
     [switch]$BackupBE,
     [switch]$FullBE,
     [switch]$FullFE,
     [switch]$SkipPrecheck,
     [switch]$SkipPull,
+    [switch]$SkipRemoteBackup,
     [switch]$DryRun,
     [switch]$ForceProd
 )
@@ -115,7 +118,20 @@ if ($Project -eq 'em') {
     }
     $resolvedBranchPath = Join-Path $emergeReposRoot $resolvedBranch
 
-    if ($Component -in @('public-api', 'xero')) {
+    if ($Component -eq 'hotfix') {
+        if ($Changesets.Count -eq 0) {
+            throw "Hotfix requires -Changesets (e.g. -Changesets 19863,19864)."
+        }
+        $targetScript = Join-Path $deployHubRoot "emerge\deploy-emerge-hotfix.ps1"
+        $targetArgs = @{
+            Changesets = $Changesets
+            Branch     = $resolvedBranch
+            Regions    = $Regions
+        }
+        if ($SkipPull)         { $targetArgs['SkipPull']         = $true }
+        if ($SkipRemoteBackup) { $targetArgs['SkipRemoteBackup'] = $true }
+        if ($DryRun)           { $targetArgs['DryRun']           = $true }
+    } elseif ($Component -in @('public-api', 'xero')) {
         throw "Component '$Component' does not have a standalone script yet. Supported Emerge components: all, be, fe."
     } else {
         $targetScript = Join-Path $deployHubRoot "emerge\deploy-emerge.ps1"
@@ -154,18 +170,22 @@ Write-Host "Script     : $targetScript"
 Write-Host "Pull Latest: $(if ($SkipPull) { 'SKIPPED' } else { 'YES (before build)' })"
 
 if ($DryRun) {
+    if ($Project -eq 'em' -and $Component -eq 'hotfix') {
+        & $targetScript @targetArgs
+        exit $LASTEXITCODE
+    }
     Write-Host "`n[DRY-RUN] No changes executed." -ForegroundColor Yellow
     exit 0
 }
 
-# 5. Production Guardrail
-if ($Env -eq 'prod' -and -not $ForceProd) {
+# 5. Production Guardrail (hotfix is read-only on prod servers — stages locally + pulls backups only)
+if ($Env -eq 'prod' -and $Component -ne 'hotfix' -and -not $ForceProd) {
     Write-Host "`n[BLOCKED] Production deployment requires explicit confirmation (-ForceProd)." -ForegroundColor Red
     exit 2
 }
 
-# 6. Always pull latest code before build
-if (-not $SkipPull) {
+# 6. Always pull latest code before build (hotfix handles its own tf get)
+if (-not $SkipPull -and $Component -ne 'hotfix') {
     Write-Host "`n=== PULLING LATEST CODE ===" -ForegroundColor Cyan
     if ($Project -eq 'em') {
         $tf = Resolve-TfExe
