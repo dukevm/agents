@@ -236,8 +236,9 @@ Read and follow the full safety rules and skill instructions here:
 - [AGENTS.md](file:///$deployUrlRoot/AGENTS.md)
 - [deploy/SKILL.md](file:///$deployUrlRoot/.agents/skills/deploy/SKILL.md)
 
-## Interactive Menu
-If the user invokes bare ``/deploy`` (or omits project/env/component), immediately call ``ask_question`` with clickable options for Project (``em``/``sg``), Environment (``dev``/``staging``/``prod``), and Component before running anything.
+## Help & Interactive Menu
+- If the user runs ``/deploy -h``, ``/deploy --help``, or ``/deploy help``, immediately list all ``/deploy`` commands, components, and flags (or run ``deploy.ps1 -h``) and stop.
+- If the user invokes bare ``/deploy`` (or omits project/env/component), immediately call ``ask_question`` with clickable options for Project (``em``/``sg``), Environment (``dev``/``staging``/``prod``), and Component before running anything.
 
 ## Quick Command (Always Dry-Run First)
 ``````powershell

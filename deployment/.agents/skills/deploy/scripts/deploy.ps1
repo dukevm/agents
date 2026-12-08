@@ -6,14 +6,13 @@
     .\deploy.ps1 -Project em -Env staging -Component be
     .\deploy.ps1 -Project sg -Env dev -Component api
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidateSet('em', 'sg')]
-    [string]$Project,
+    [ValidateSet('', 'em', 'sg')]
+    [string]$Project = '',
 
-    [Parameter(Mandatory = $true)]
-    [ValidateSet('dev', 'staging', 'prod')]
-    [string]$Env,
+    [ValidateSet('', 'dev', 'staging', 'prod')]
+    [string]$Env = '',
 
     [ValidateSet('all', 'be', 'fe', 'api', 'web', 'mailfetcher', 'mf', 'public-api', 'xero', 'hotfix')]
     [string]$Component = 'all',
@@ -29,10 +28,75 @@ param(
     [switch]$SkipPull,
     [switch]$SkipRemoteBackup,
     [switch]$DryRun,
-    [switch]$ForceProd
+    [switch]$ForceProd,
+
+    [Alias('h')]
+    [switch]$Help,
+
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$ExtraArgs = @()
 )
 
 $ErrorActionPreference = "Stop"
+
+function Show-DeployHelp {
+    Write-Host @"
+
+====================================================================
+  Emerge & Sugir Deployment CLI — Command & Flag Reference
+====================================================================
+
+USAGE (PowerShell):
+  .\deploy.ps1 -Project <em|sg> -Env <dev|staging|prod> [-Component <comp>] [flags]
+  .\deploy.ps1 -h | --help
+
+USAGE (Antigravity /deploy):
+  /deploy                                     Interactive clickable menu
+  /deploy -h | --help                         Show this command list
+  /deploy em dev [all|be|fe]                  Deploy Emerge-DEV (Fast BE/FE)
+  /deploy em staging [all|be|fe]              Deploy latest Emerge-Release-*
+  /deploy em prod hotfix <cs1,cs2>            Stage BE/FE + pull ASIA/CHINA/EU backups
+  /deploy sg dev [all|api|web|mailfetcher]    Deploy Sugir to DEV
+  /deploy sg staging [all|api|web|mailfetcher] Deploy Sugir to STAGING
+  /deploy sg prod [all|api|web|mailfetcher]   Pack Sugir PROD (requires confirmation)
+
+FLAGS:
+  -Project <em|sg>         Target project: em (Emerge) or sg (Sugir)
+  -Env <dev|staging|prod>  Target environment
+  -Component <name>        em: all (default), be, fe, hotfix
+                           sg: all (default), api, web, mailfetcher (mf)
+  -Branch <name>           Override Emerge branch (e.g. Emerge-Release-14.3)
+  -Changesets <ids>        Comma-separated TFS changeset IDs for hotfix (e.g. 19863,19864)
+  -Regions <list>          Prod backup regions for hotfix (default: asia,china,eu)
+  -DryRun                  Run pre-check + show plan only (no pull, build, or deploy)
+  -FullBE                  Force NuGet restore + full bin/ (with .pdb) on Emerge dev/staging
+  -FullFE                  Force npm install + static vendor/media on Emerge dev/staging
+  -BackupBE                Enable remote BE backup on Emerge staging
+  -SkipPrecheck            Skip TFS/Git status pre-check
+  -SkipPull                Skip automatic tf get / git pull before build
+  -SkipRemoteBackup        Skip pulling live backups from ASIA/CHINA/EU during hotfix
+  -ForceProd               Required confirmation switch for prod deploys
+  -h, --help, -Help        Show this help message
+
+EXAMPLES:
+  & `$deploy -Project em -Env dev -Component be
+  & `$deploy -Project em -Env staging -Component fe
+  & `$deploy -Project em -Env staging -Component be -FullBE
+  & `$deploy -Project sg -Env staging -Component api
+  & `$deploy -Project em -Env prod -Component hotfix -Changesets 19863,19864 -DryRun
+  & `$deploy -Project em -Env prod -Component hotfix -Changesets 19863,19864
+"@ -ForegroundColor Cyan
+}
+
+if ($Help -or ($ExtraArgs | Where-Object { $_ -in @('-h', '--help', 'help', '/?') })) {
+    Show-DeployHelp
+    exit 0
+}
+
+if ([string]::IsNullOrWhiteSpace($Project) -or [string]::IsNullOrWhiteSpace($Env)) {
+    Write-Host "ERROR: -Project <em|sg> and -Env <dev|staging|prod> are required. Run with -h or --help for usage." -ForegroundColor Red
+    exit 1
+}
 
 # 1. Load .env
 $loadEnvScript = Join-Path $PSScriptRoot "load-env.ps1"

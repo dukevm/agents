@@ -24,9 +24,13 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from the `de
   - Emerge (`em`): `all` (BE + FE), `be` (`api`), `fe` (`web`), `hotfix` (prod changeset-based staging + remote backup pull, pass `-Changesets 19863,19864`)
   - Sugir (`sg`): `all` (API + Web), `api` (`be`), `web` (`fe`), `mailfetcher` (`mf`)
 
+## Help Command (`-h` / `--help`)
+
+If the user runs `/deploy -h`, `/deploy --help`, or `/deploy help`, **immediately print the full list of commands and flags** (you can run `deploy.ps1 -h` or render the table directly) and stop — do not open the interactive menu or run any deploy.
+
 ## Interactive Menu (When Arguments Are Missing)
 
-If the user types bare `/deploy`, `/deploy ?`, `/deploy help`, or omits `<project>` / `<env>` / `<component>`, **immediately use `ask_question`** to show a clickable menu for only the missing choices:
+If the user types bare `/deploy`, `/deploy ?`, or omits `<project>` / `<env>` / `<component>`, **immediately use `ask_question`** to show a clickable menu for only the missing choices:
 - **Project:** `Emerge (em)` | `Sugir (sg)`
 - **Environment:** `dev` | `staging` | `prod`
 - **Component:**
