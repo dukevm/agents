@@ -371,13 +371,26 @@ if ($sortedFeFiles.Count -gt 0) {
 $backupReport = [System.Collections.Generic.List[string]]::new()
 if (-not $SkipRemoteBackup) {
     Write-Host "`n=== STEP 5: Pulling Live Backups from Prod Servers ===" -ForegroundColor Cyan
-    if ([string]::IsNullOrWhiteSpace($env:EMERGE_PROD_PASSWORD)) {
-        Write-Host "[WARN] EMERGE_PROD_PASSWORD is empty in deployment\.env — skipping remote backup pull." -ForegroundColor Yellow
-        Write-Host "       Run .\setup.ps1 to set EMERGE_PROD_PASSWORD, then re-run with -SkipBuild -SkipPull." -ForegroundColor Yellow
-        $backupReport.Add("SKIPPED: EMERGE_PROD_PASSWORD not set in .env")
-    } else {
+
+    $cred = $null
+    $prodCredFile = Join-Path $deployHubRoot ".prod-cred.xml"
+    if (Test-Path $prodCredFile) {
+        try {
+            $cred = Import-Clixml -Path $prodCredFile -ErrorAction Stop
+            Write-Host "Loaded DPAPI-encrypted prod credential ($($cred.UserName)) from $prodCredFile" -ForegroundColor DarkGray
+        } catch {
+            Write-Host "[WARN] Failed to decrypt ${prodCredFile}: $_" -ForegroundColor Yellow
+        }
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:EMERGE_PROD_PASSWORD)) {
         $secPwd = ConvertTo-SecureString $env:EMERGE_PROD_PASSWORD -AsPlainText -Force
         $cred   = New-Object System.Management.Automation.PSCredential ($username, $secPwd)
+    }
+
+    if (-not $cred) {
+        Write-Host "[WARN] No prod credential found (deployment\.prod-cred.xml missing) — skipping remote backup pull." -ForegroundColor Yellow
+        Write-Host "       Run .\setup.ps1 to save encrypted DeployAgent prod credential, then re-run with -SkipBuild -SkipPull." -ForegroundColor Yellow
+        $backupReport.Add("SKIPPED: deployment\.prod-cred.xml not configured")
+    } else {
 
         foreach ($region in $selectedRegions) {
             $ip = $regionServers[$region]
@@ -385,49 +398,88 @@ if (-not $SkipRemoteBackup) {
             Write-Host "`n--- Pulling backup from $($region.ToUpper()) ($ip) ---" -ForegroundColor DarkCyan
 
             $session = $null
+            $remoteZip = $null
+            $localZip = Join-Path $regDir "_backup_$region.zip"
             try {
                 $session = New-PSSession -ComputerName $ip -Credential $cred -ErrorAction Stop
-                $pulled = 0
 
-                if ($sortedBeModules.Count -gt 0) {
-                    $regBeDir = Join-Path $regDir "be"
-                    New-Item -ItemType Directory -Force -Path $regBeDir | Out-Null
-                    foreach ($mod in $sortedBeModules) {
-                        foreach ($ext in @("dll", "pdb")) {
-                            $remoteFile = "$remoteApiBin\$mod.$ext"
-                            $exists = Invoke-Command -Session $session -ScriptBlock { param($p) Test-Path $p } -ArgumentList $remoteFile
-                            if ($exists) {
-                                Copy-Item -Path $remoteFile -Destination (Join-Path $regBeDir "$mod.$ext") -FromSession $session -Force
-                                $pulled++
+                # Single remote call: gather all matching BE & FE files into one temp zip
+                $beFileNames = @($sortedBeModules | ForEach-Object { @("$_.dll", "$_.pdb") })
+                $bundleInfo = Invoke-Command -Session $session -ScriptBlock {
+                    param($apiBin, $uiRoot, $beNames, $feRels)
+                    $ErrorActionPreference = "Stop"
+                    $guid = [Guid]::NewGuid().ToString("N")
+                    $stage = Join-Path $env:TEMP "emerge_hf_$guid"
+                    $zip   = Join-Path $env:TEMP "emerge_hf_$guid.zip"
+                    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+                    $foundCount = 0
+                    $missing = @()
+
+                    if ($beNames -and $beNames.Count -gt 0) {
+                        $beStage = Join-Path $stage "be"
+                        foreach ($f in $beNames) {
+                            $src = Join-Path $apiBin $f
+                            if (Test-Path $src) {
+                                if (-not (Test-Path $beStage)) { New-Item -ItemType Directory -Force -Path $beStage | Out-Null }
+                                Copy-Item -Path $src -Destination (Join-Path $beStage $f) -Force
+                                $foundCount++
                             } else {
-                                Write-Host "  [NEW] $remoteFile not on $($region.ToUpper())" -ForegroundColor DarkGray
+                                $missing += $src
                             }
                         }
                     }
-                }
 
-                if ($sortedFeFiles.Count -gt 0) {
-                    $regFeDir = Join-Path $regDir "fe"
-                    foreach ($rel in $sortedFeFiles) {
-                        $remoteFile = "$remoteUiRoot\$rel"
-                        $exists = Invoke-Command -Session $session -ScriptBlock { param($p) Test-Path $p } -ArgumentList $remoteFile
-                        if ($exists) {
-                            $localDst = Join-Path $regFeDir $rel
-                            New-Item -ItemType Directory -Force -Path (Split-Path $localDst -Parent) | Out-Null
-                            Copy-Item -Path $remoteFile -Destination $localDst -FromSession $session -Force
-                            $pulled++
-                        } else {
-                            Write-Host "  [NEW] $remoteFile not on $($region.ToUpper())" -ForegroundColor DarkGray
+                    if ($feRels -and $feRels.Count -gt 0) {
+                        $feStage = Join-Path $stage "fe"
+                        foreach ($rel in $feRels) {
+                            $src = Join-Path $uiRoot $rel
+                            if (Test-Path $src) {
+                                $dst = Join-Path $feStage $rel
+                                New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+                                Copy-Item -Path $src -Destination $dst -Force
+                                $foundCount++
+                            } else {
+                                $missing += $src
+                            }
                         }
                     }
+
+                    if ($foundCount -gt 0) {
+                        Compress-Archive -Path "$stage\*" -DestinationPath $zip -CompressionLevel Fastest -Force
+                    }
+                    Remove-Item -Path $stage -Recurse -Force -ErrorAction SilentlyContinue
+
+                    [PSCustomObject]@{
+                        ZipPath = if ($foundCount -gt 0) { $zip } else { $null }
+                        Count   = $foundCount
+                        Missing = $missing
+                    }
+                } -ArgumentList $remoteApiBin, $remoteUiRoot, $beFileNames, $sortedFeFiles
+
+                foreach ($m in $bundleInfo.Missing) {
+                    Write-Host "  [NEW] $m not on $($region.ToUpper())" -ForegroundColor DarkGray
                 }
 
-                Write-Host "  [OK] $($region.ToUpper()): pulled $pulled live file(s) to backup\$region\" -ForegroundColor Green
-                $backupReport.Add("$($region.ToUpper()) ($ip): OK ($pulled files)")
+                if ($bundleInfo.Count -gt 0 -and $bundleInfo.ZipPath) {
+                    $remoteZip = $bundleInfo.ZipPath
+                    if (Test-Path $localZip) { Remove-Item $localZip -Force }
+                    Copy-Item -Path $remoteZip -Destination $localZip -FromSession $session -Force
+                    Expand-Archive -Path $localZip -DestinationPath $regDir -Force
+                    Remove-Item -Path $localZip -Force -ErrorAction SilentlyContinue
+                    Invoke-Command -Session $session -ScriptBlock {
+                        param($z)
+                        if ($z -and (Test-Path $z)) { Remove-Item -Path $z -Force -ErrorAction SilentlyContinue }
+                    } -ArgumentList $remoteZip
+                }
+
+                Write-Host "  [OK] $($region.ToUpper()): pulled $($bundleInfo.Count) live file(s) in 1 transfer to backup\$region\" -ForegroundColor Green
+                $backupReport.Add("$($region.ToUpper()) ($ip): OK ($($bundleInfo.Count) files)")
             } catch {
                 Write-Host "  [ERROR] $($region.ToUpper()) ($ip): $_" -ForegroundColor Red
                 $backupReport.Add("$($region.ToUpper()) ($ip): FAILED - $_")
             } finally {
+                if (Test-Path $localZip) { Remove-Item -Path $localZip -Force -ErrorAction SilentlyContinue }
                 if ($session) { Remove-PSSession $session }
             }
         }

@@ -1,10 +1,9 @@
 ---
 name: deploy
 description: >-
-  Deploy Emerge (em) or Sugir (sg) to dev, staging, or prod with optional
-  component targeting (all, be/api, fe/web, mailfetcher, public-api, xero).
-  Use when the user asks to deploy Emerge or Sugir, invokes "/deploy em|sg
-  dev|staging|prod [component]", or wants a pre-deploy check / dry-run plan.
+  Usage: /deploy [em|sg] [dev|staging|prod] [all|be|fe|api|web|mailfetcher|hotfix]
+  — or type bare /deploy for an interactive menu. Deploys Emerge (em) or Sugir (sg)
+  with pre-check, auto-pull, and prod safety gates.
 ---
 
 # Deploy Skill (`/deploy em|sg dev|staging|prod [component]`)
@@ -24,6 +23,16 @@ Orchestrates deployments for **Emerge (`em`)** and **Sugir (`sg`)** from the `de
 - **`[component]`** *(optional, defaults to `all`)*:
   - Emerge (`em`): `all` (BE + FE), `be` (`api`), `fe` (`web`), `hotfix` (prod changeset-based staging + remote backup pull, pass `-Changesets 19863,19864`)
   - Sugir (`sg`): `all` (API + Web), `api` (`be`), `web` (`fe`), `mailfetcher` (`mf`)
+
+## Interactive Menu (When Arguments Are Missing)
+
+If the user types bare `/deploy`, `/deploy ?`, `/deploy help`, or omits `<project>` / `<env>` / `<component>`, **immediately use `ask_question`** to show a clickable menu for only the missing choices:
+- **Project:** `Emerge (em)` | `Sugir (sg)`
+- **Environment:** `dev` | `staging` | `prod`
+- **Component:**
+  - For Emerge (`em`): `be (Fast bin/ only)` | `fe (Fast app code)` | `all (BE + FE)` | `hotfix (Prod changesets + remote backup)`
+  - For Sugir (`sg`): `api` | `web` | `all (API + Web)` | `mailfetcher`
+- If `em` + `prod` + `hotfix` is chosen and no changeset IDs were provided, ask the user for the TFS changeset ID(s) (e.g. `19863,19864`).
 
 ## Procedure
 

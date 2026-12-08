@@ -123,9 +123,25 @@ if ($releaseDirs.Count -gt 0) {
 }
 
 $emergeStagingServer = Prompt-Value "Emerge DEV/Staging server IP" "EMERGE_STAGING_SERVER" "192.168.8.222"
+$emergeProdAsiaIp    = Prompt-Value "Emerge Prod ASIA IP" "EMERGE_PROD_ASIA_IP" "18.140.107.229"
+$emergeProdEuIp      = Prompt-Value "Emerge Prod EU IP" "EMERGE_PROD_EU_IP" "52.56.146.47"
+$emergeProdChinaIp   = Prompt-Value "Emerge Prod CHINA IP" "EMERGE_PROD_CHINA_IP" "54.222.155.99"
 $emergeDeployUser    = Prompt-Value "Emerge WinRM deploy user" "EMERGE_DEPLOY_USER" "DeployAgent"
 $emergeStagingPwd    = Prompt-Secret "Emerge DEV/Staging deploy password" "EMERGE_STAGING_PASSWORD"
-$emergeProdPwd       = Prompt-Secret "Emerge Prod deploy password" "EMERGE_PROD_PASSWORD"
+
+# Prod credential stored DPAPI-encrypted in deployment\.prod-cred.xml (never plaintext in .env)
+$prodCredFile = Join-Path $deployRoot ".prod-cred.xml"
+$hasProdCred  = Test-Path $prodCredFile
+$prodHint     = if ($hasProdCred) { " [encrypted file saved - press ENTER to keep]" } else { " (leave blank to skip)" }
+$prodSecPwd   = Read-Host "Emerge Prod ($emergeDeployUser) password$prodHint" -AsSecureString
+$prodBstr     = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($prodSecPwd)
+try { $prodPlainLen = ([Runtime.InteropServices.Marshal]::PtrToStringAuto($prodBstr)).Length } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($prodBstr) }
+if ($prodPlainLen -gt 0) {
+    $prodCredObj = New-Object System.Management.Automation.PSCredential ($emergeDeployUser, $prodSecPwd)
+    $prodCredObj | Export-Clixml -Path $prodCredFile
+    Write-Host "  [OK] Saved DPAPI-encrypted prod credential to $prodCredFile" -ForegroundColor Green
+}
+
 $emergeRarPwd        = Prompt-Secret "Emerge RAR archive password" "EMERGE_RAR_PASSWORD"
 
 # ── 3. Sugir Config ──────────────────────────────────────────────────────────
@@ -150,9 +166,11 @@ WINRAR_PATH=$winrarPath
 EMERGE_DEV_BRANCH=$emergeDevBranch
 EMERGE_RELEASE_BRANCH=$emergeReleaseBranch
 EMERGE_STAGING_SERVER=$emergeStagingServer
+EMERGE_PROD_ASIA_IP=$emergeProdAsiaIp
+EMERGE_PROD_EU_IP=$emergeProdEuIp
+EMERGE_PROD_CHINA_IP=$emergeProdChinaIp
 EMERGE_DEPLOY_USER=$emergeDeployUser
 EMERGE_STAGING_PASSWORD=$emergeStagingPwd
-EMERGE_PROD_PASSWORD=$emergeProdPwd
 EMERGE_RAR_PASSWORD=$emergeRarPwd
 
 SUGIR_STAGING_SERVER=$sugirStagingServer
@@ -204,10 +222,9 @@ if ($regAgy -eq "" -or $regAgy -match '^[yY]') {
 ---
 name: deploy
 description: >-
-  Deploy Emerge (em) or Sugir (sg) to dev, staging, or prod with optional
-  component targeting (all, be/api, fe/web, mailfetcher).
-  Use when the user asks to deploy Emerge or Sugir, invokes "/deploy em|sg
-  dev|staging|prod [component]", or wants a pre-deploy check / dry-run plan.
+  Usage: /deploy [em|sg] [dev|staging|prod] [all|be|fe|api|web|mailfetcher|hotfix]
+  - or type bare /deploy for an interactive menu. Deploys Emerge (em) or Sugir (sg)
+  with pre-check, auto-pull, and prod safety gates.
 ---
 
 # Deploy Skill (Global Entry Point)
@@ -218,6 +235,9 @@ Read and follow the full safety rules and skill instructions here:
 - [rules.md](file:///$deployUrlRoot/rules.md) **(mandatory - enforce before every deploy)**
 - [AGENTS.md](file:///$deployUrlRoot/AGENTS.md)
 - [deploy/SKILL.md](file:///$deployUrlRoot/.agents/skills/deploy/SKILL.md)
+
+## Interactive Menu
+If the user invokes bare ``/deploy`` (or omits project/env/component), immediately call ``ask_question`` with clickable options for Project (``em``/``sg``), Environment (``dev``/``staging``/``prod``), and Component before running anything.
 
 ## Quick Command (Always Dry-Run First)
 ``````powershell

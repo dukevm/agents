@@ -2,6 +2,8 @@
 .env
 *.local.env
 *deploypwd*.txt
+*.cred.xml
+.prod-cred.xml
 
 # Logs & build artifacts
 logs/
